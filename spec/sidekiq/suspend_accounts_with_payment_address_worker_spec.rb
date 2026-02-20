@@ -4,7 +4,7 @@ describe SuspendAccountsWithPaymentAddressWorker do
   describe "#perform" do
     context "with payment address" do
       before do
-        @user = create(:user, payment_address: "sameuser@paypal.com")
+        @user = create(:user, payment_address: "sameuser@paypal.com", user_risk_state: "suspended_for_fraud")
         @user_2 = create(:user, payment_address: "sameuser@paypal.com")
         create(:user) # admin user
       end
@@ -30,7 +30,7 @@ describe SuspendAccountsWithPaymentAddressWorker do
 
     context "with stripe fingerprint" do
       before do
-        @user = create(:user)
+        @user = create(:user, user_risk_state: "suspended_for_fraud")
         @user_2 = create(:user)
         @user_3 = create(:user)
 
@@ -112,7 +112,7 @@ describe SuspendAccountsWithPaymentAddressWorker do
 
     context "with both payment address and stripe fingerprint" do
       before do
-        @user = create(:user, payment_address: "sameuser@paypal.com")
+        @user = create(:user, payment_address: "sameuser@paypal.com", user_risk_state: "suspended_for_fraud")
         @user_paypal_match = create(:user, payment_address: "sameuser@paypal.com")
         @user_fingerprint_match = create(:user)
 
@@ -126,6 +126,16 @@ describe SuspendAccountsWithPaymentAddressWorker do
         expect(@user_paypal_match.reload.suspended?).to be(true)
         expect(@user_fingerprint_match.reload.suspended?).to be(true)
       end
+    end
+
+    it "does nothing when source user is not suspended for fraud" do
+      tos_suspended_user = create(:user, payment_address: "sameuser@paypal.com", user_risk_state: "suspended_for_tos_violation")
+      related_user = create(:user, payment_address: "sameuser@paypal.com", user_risk_state: "compliant")
+
+      described_class.new.perform(tos_suspended_user.id)
+
+      expect(related_user.reload.suspended?).to be(false)
+      expect(related_user.reload.comments.count).to eq(0)
     end
   end
 end

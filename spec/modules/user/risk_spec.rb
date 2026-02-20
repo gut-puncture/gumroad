@@ -62,4 +62,28 @@ describe User::Risk do
       end
     end
   end
+
+  describe "#probate_sellers_other_accounts" do
+    let(:transition) { double("transition", args: []) }
+
+    it "enqueues ProbateAccountsWithPaymentAddressWorker" do
+      user = create(:user, payment_address: "test@example.com")
+      ProbateAccountsWithPaymentAddressWorker.jobs.clear
+
+      expect do
+        user.probate_sellers_other_accounts(transition)
+      end.to change(ProbateAccountsWithPaymentAddressWorker.jobs, :size).from(0).to(1)
+      .and change { ProbateAccountsWithPaymentAddressWorker.jobs.last&.dig("args") }.to([user.id])
+    end
+
+    it "does not enqueue ProbateAccountsWithPaymentAddressWorker when callback is skipped" do
+      user = create(:user, payment_address: "test@example.com")
+      skipped_transition = double("transition", args: [{ skip_transition_callback: :probate_sellers_other_accounts }])
+      ProbateAccountsWithPaymentAddressWorker.jobs.clear
+
+      expect do
+        user.probate_sellers_other_accounts(skipped_transition)
+      end.not_to change(ProbateAccountsWithPaymentAddressWorker.jobs, :size)
+    end
+  end
 end
