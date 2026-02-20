@@ -127,6 +127,12 @@ module User::Risk
     SuspendAccountsWithPaymentAddressWorker.perform_in(5.seconds, id)
   end
 
+  def probate_sellers_other_accounts(transition)
+    return if transition.args.first&.dig(:skip_transition_callback) == __method__
+
+    ProbateAccountsWithPaymentAddressWorker.perform_in(5.seconds, id)
+  end
+
   def block_seller_ip!
     BlockSuspendedAccountIpWorker.perform_in(5.seconds, id)
   end

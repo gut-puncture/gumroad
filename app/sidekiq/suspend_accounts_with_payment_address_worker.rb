@@ -5,7 +5,8 @@ class SuspendAccountsWithPaymentAddressWorker
   sidekiq_options retry: 5, queue: :default
 
   def perform(user_id)
-    suspended_user = User.find(user_id)
+    suspended_user = User.with_user_risk_state(:suspended_for_fraud).find_by(id: user_id)
+    return unless suspended_user
 
     suspend_users_with_same_payment_address(suspended_user)
     suspend_users_with_same_stripe_fingerprint(suspended_user)

@@ -250,4 +250,23 @@ describe "Admin::UsersController Scenario", type: :system, js: true do
       expect(page).to have_text("block created")
     end
   end
+
+  describe "risk state propagation", :sidekiq_inline do
+    it "shows related account on probation in admin UI when source user is suspended for tos violation" do
+      payment_address = "shared_payout@example.com"
+      source_user = create(:user, payment_address:)
+      related_user = create(:user, payment_address:, user_risk_state: "compliant")
+      source_product = create(:product, user: source_user)
+
+      source_user.flag_for_tos_violation!(author_id: admin.id, product_id: source_product.id)
+      source_user.suspend_for_tos_violation!(author_id: admin.id)
+
+      visit admin_user_path(related_user.external_id)
+
+      expect(page).to have_text("On probation")
+      find_and_click "h3", text: "1 comment"
+      expect(page).to have_text("Probated (payouts suspended) automatically")
+      expect(page).to have_text("from suspended for TOS violation User##{source_user.id}")
+    end
+  end
 end
